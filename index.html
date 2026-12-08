@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>서울·경기남부 아파트 경매</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--text:#1d2228;--sub:#69727d;--accent:#2457d6;--good:#0e8a4f;--warn:#c25a00;--bad:#c62828}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--text);background:var(--bg);font-size:14px}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+  header h1{font-size:17px;margin:0;white-space:nowrap}
+  #status{color:var(--sub);font-size:13px;flex:1}
+  button{font:inherit;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.5;cursor:default}
+  #filters{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);align-items:center}
+  #filters label{display:flex;align-items:center;gap:5px;color:var(--sub);font-size:13px}
+  #filters input,#filters select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--text)}
+  #filters input[type=number]{width:64px}
+  #q{width:170px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:5px 11px}
+  .seg button.on{background:var(--accent);color:#fff}
+  main{display:flex;height:calc(100% - 104px)}
+  #listWrap{width:46%;min-width:380px;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+  #listHead{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;color:var(--sub);font-size:13px;border-bottom:1px solid var(--line);background:var(--card)}
+  #list{overflow:auto;flex:1}
+  .item{padding:11px 14px;border-bottom:1px solid var(--line);background:var(--card);cursor:pointer}
+  .item:hover{background:#f0f4ff}
+  .item.sel{background:#e6edff;box-shadow:inset 3px 0 0 var(--accent)}
+  .row1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .bld{font-weight:700;font-size:15px}
+  .date{color:var(--sub);font-size:12.5px;white-space:nowrap}
+  .addr{color:var(--sub);font-size:12.5px;margin:3px 0 6px}
+  .prices{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+  .min{font-weight:700;font-size:15px}
+  .gam{color:var(--sub);font-size:12.5px}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:10px;background:#eef0f3;color:#444;margin-right:4px}
+  .rate{font-weight:700}
+  .r-low{color:var(--good)} .r-mid{color:var(--warn)} .r-full{color:var(--sub)}
+  .note{margin-top:6px;font-size:12px;color:var(--bad);background:#fff4f4;border-radius:4px;padding:4px 7px;display:none}
+  .item.sel .note{display:block}
+  .meta{margin-top:6px;font-size:12px;color:var(--sub);display:none}
+  .item.sel .meta{display:block}
+  .meta a{color:var(--accent)}
+  #map{flex:1}
+  .empty{padding:40px;text-align:center;color:var(--sub)}
+  .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
+  .pin span{transform:rotate(45deg);color:#fff;font-size:10px;font-weight:700}
+  .leaflet-popup-content{font-family:inherit;font-size:13px;line-height:1.5}
+  @media (max-width:800px){
+    header{padding:8px 12px;flex-wrap:wrap;gap:4px 10px}
+    header h1{font-size:15px}
+    #status{flex-basis:100%;order:3;font-size:11.5px}
+    #filters{padding:8px 12px;gap:6px 10px;max-height:34vh;overflow:auto}
+    #filters label{font-size:12px}
+    #q{width:140px}
+    main{flex-direction:column;height:auto}
+    #map{height:42vh;flex:none;order:-1;border-bottom:1px solid var(--line)}
+    #listWrap{width:100%;min-width:0;border-right:0}
+    #list{overflow:visible}
+    .item{padding:10px 12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 서울·경기남부 아파트 경매</h1>
+  <div id="status">불러오는 중…</div>
+  <button id="refresh" class="primary">지금 새로 가져오기</button>
+</header>
+
+<div id="filters">
+  <span class="seg" id="regionSeg">
+    <button data-v="" class="on">전체</button><button data-v="서울">서울</button><button data-v="경기남부">경기남부</button>
+  </span>
+  <label>법원 <select id="court"><option value="">전체</option></select></label>
+  <label>시·구 <select id="sigu"><option value="">전체</option></select></label>
+  <label>최저가(억) <input type="number" id="pMin" step="0.5" min="0" placeholder="부터">~<input type="number" id="pMax" step="0.5" min="0" placeholder="까지"></label>
+  <label>전용(평) <input type="number" id="aMin" min="0" placeholder="부터">~<input type="number" id="aMax" min="0" placeholder="까지"></label>
+  <label>유찰 <select id="fail"><option value="0">전체</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option></select></label>
+  <label>최저가율 <select id="rateMax"><option value="">전체</option><option value="80">80% 이하</option><option value="70">70% 이하</option><option value="60">60% 이하</option><option value="50">50% 이하</option></select></label>
+  <label>매각기일 <input type="date" id="dFrom">~<input type="date" id="dTo"></label>
+  <label><input type="checkbox" id="aptOnly" checked> 아파트만</label>
+  <label><input type="text" id="q" placeholder="단지명·주소·사건번호"></label>
+  <button id="reset">초기화</button>
+</div>
+
+<main>
+  <section id="listWrap">
+    <div id="listHead">
+      <span id="count"></span>
+      <label>정렬 <select id="sort">
+        <option value="date">매각기일 빠른 순</option>
+        <option value="rate">최저가율 낮은 순</option>
+        <option value="priceAsc">최저가 낮은 순</option>
+        <option value="priceDesc">최저가 높은 순</option>
+        <option value="fail">유찰 많은 순</option>
+        <option value="area">면적 넓은 순</option>
+      </select></label>
+    </div>
+    <div id="list"></div>
+  </section>
+  <div id="map"></div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const PY = 3.3058;
+let ALL = [], VIEW = [], selectedId = null, region = "";
+const markers = new Map();
+
+// ---------- 지도
+const map = L.map("map").setView([37.38, 127.05], 10);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap"
+}).addTo(map);
+const cluster = L.markerClusterGroup({ maxClusterRadius: 40, showCoverageOnHover: false, disableClusteringAtZoom: 17, spiderfyOnMaxZoom: false });
+map.addLayer(cluster);
+
+// ---------- 형식
+const eok = n => {
+  if (!n) return "-";
+  const e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4);
+  return (e ? e + "억" : "") + (m ? (e ? " " : "") + m.toLocaleString() + "만" : "") + "원";
+};
+const fmtDate = s => s ? `${s.slice(0,4)}.${s.slice(4,6)}.${s.slice(6,8)}` : "-";
+const dow = s => s ? "일월화수목금토"[new Date(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8)).getDay()] : "";
+const rateCls = r => r == null ? "" : r <= 64 ? "r-low" : r < 100 ? "r-mid" : "r-full";
+const rateColor = r => r == null ? "#888" : r <= 51 ? "#0b6b3d" : r <= 64 ? "#14a05d" : r < 100 ? "#e07b00" : "#5b6573";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const title = it => it.building || (it.address.split(" ").slice(2, 4).join(" "));
+const pyeong = a => a ? Math.round(a / PY) : 0;
+
+// ---------- 데이터
+// PC에서 auction.py로 열면 "로컬 모드"(갱신 버튼 사용), GitHub Pages로 열면 "웹 모드"(data.json 읽기)
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+if (!LOCAL) $("#refresh").style.display = "none";
+
+async function load() {
+  const d = await fetch(LOCAL ? "/api/data" : "data.json?t=" + Date.now()).then(r => r.json());
+  ALL = d.items || [];
+  const courts = [...new Set(ALL.map(i => i.court))].sort();
+  $("#court").innerHTML = '<option value="">전체</option>' + courts.map(c => `<option>${esc(c)}</option>`).join("");
+  fillSigu();
+  const dates = ALL.map(i => i.saleDate).filter(Boolean).sort();
+  $("#status").textContent = d.updatedAt
+    ? `마지막 갱신 ${d.updatedAt} · 매각기일 ${fmtDate(dates[0])} ~ ${fmtDate(dates[dates.length-1])} · 6시간마다 자동 갱신`
+    : "아직 데이터가 없습니다. 처음 가져오는 중이면 1~2분 기다려 주세요.";
+  apply();
+}
+
+function fillSigu() {
+  const cur = $("#sigu").value;
+  const list = [...new Set(ALL.filter(i => !region || i.region === region).map(i => i.sigu).filter(Boolean))].sort();
+  $("#sigu").innerHTML = '<option value="">전체</option>' + list.map(s => `<option ${s===cur?"selected":""}>${esc(s)}</option>`).join("");
+}
+
+function apply() {
+  const v = id => $(id).value;
+  const pMin = +v("#pMin") * 1e8, pMax = +v("#pMax") * 1e8;
+  const aMin = +v("#aMin") * PY, aMax = +v("#aMax") * PY;
+  const fail = +v("#fail"), rateMax = +v("#rateMax");
+  const dFrom = v("#dFrom").replaceAll("-", ""), dTo = v("#dTo").replaceAll("-", "");
+  const q = v("#q").trim().toLowerCase();
+  VIEW = ALL.filter(i =>
+    (!region || i.region === region) &&
+    (!$("#aptOnly").checked || !i.usage || i.usage === "아파트") &&
+    (!v("#court") || i.court === v("#court")) &&
+    (!v("#sigu") || i.sigu === v("#sigu")) &&
+    (!pMin || i.minPrice >= pMin) && (!pMax || i.minPrice <= pMax) &&
+    (!aMin || i.area >= aMin) && (!aMax || i.area <= aMax) &&
+    i.failCount >= fail &&
+    (!rateMax || (i.rate != null && i.rate <= rateMax)) &&
+    (!dFrom || i.saleDate >= dFrom) && (!dTo || i.saleDate <= dTo) &&
+    (!q || (i.building + " " + i.address + " " + i.caseNo).toLowerCase().includes(q))
+  );
+  const s = v("#sort");
+  const cmp = {
+    date: (a, b) => (a.saleDate || "").localeCompare(b.saleDate || "") || a.minPrice - b.minPrice,
+    rate: (a, b) => (a.rate ?? 999) - (b.rate ?? 999),
+    priceAsc: (a, b) => a.minPrice - b.minPrice,
+    priceDesc: (a, b) => b.minPrice - a.minPrice,
+    fail: (a, b) => b.failCount - a.failCount,
+    area: (a, b) => b.area - a.area,
+  }[s];
+  VIEW.sort(cmp);
+  renderList();
+  renderMap();
+}
+
+function renderList() {
+  $("#count").textContent = `${VIEW.length.toLocaleString()}건 (전체 ${ALL.length.toLocaleString()}건)`;
+  if (!VIEW.length) { $("#list").innerHTML = '<div class="empty">조건에 맞는 물건이 없습니다.</div>'; return; }
+  $("#list").innerHTML = VIEW.slice(0, 800).map(it => `
+    <div class="item ${it.id===selectedId?"sel":""}" data-id="${esc(it.id)}">
+      <div class="row1"><span class="bld">${esc(title(it))}</span>
+        <span class="date">${fmtDate(it.saleDate)}(${dow(it.saleDate)}) ${esc(it.saleTime)}</span></div>
+      <div class="addr">${esc(it.address)}</div>
+      <div class="prices">
+        <span class="min">${eok(it.minPrice)}</span>
+        <span class="rate ${rateCls(it.rate)}">${it.rate ?? "-"}%</span>
+        <span class="gam">감정 ${eok(it.appraisal)}</span>
+      </div>
+      <div style="margin-top:6px">
+        ${it.usage && it.usage !== "아파트" ? `<span class="tag" style="background:#efe8ff;color:#5a3ea8">${esc(it.usage)}</span>` : ""}
+        <span class="tag">${esc(it.court.replace("지방법원","지법"))}</span>
+        <span class="tag">${esc(it.caseNo)}${it.itemNo && it.itemNo!=="1" ? " ("+esc(it.itemNo)+")" : ""}</span>
+        ${it.area ? `<span class="tag">전용 ${it.area}㎡ · ${pyeong(it.area)}평</span>` : ""}
+        <span class="tag" style="${it.failCount?"background:#fff1e0;color:#a14d00":""}">유찰 ${it.failCount}회</span>
+      </div>
+      ${it.note ? `<div class="note">⚠ ${esc(it.note)}</div>` : ""}
+      <div class="meta">${esc(it.dept)} · ${esc(it.tel)} · ${esc(it.place)}<br>
+        <a href="https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml" target="_blank" rel="noopener">법원경매정보 경매사건검색 열기</a>
+        · <a href="#" data-copy="${esc(it.caseNo)}">사건번호 복사</a>
+        ${!it.lat ? " · 지도 위치 정보 없음" : ""}</div>
+    </div>`).join("") + (VIEW.length > 800 ? '<div class="empty">앞의 800건만 보여줍니다. 조건을 더 좁혀 주세요.</div>' : "");
+}
+
+new ResizeObserver(() => map.invalidateSize()).observe($("#map"));
+
+function renderMap() {
+  map.invalidateSize();
+  cluster.clearLayers(); markers.clear();
+  const pts = [];
+  for (const it of VIEW) {
+    if (!it.lat) continue;
+    const icon = L.divIcon({ className: "", iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -26],
+      html: `<div class="pin" style="background:${rateColor(it.rate)}"><span>${it.rate ?? ""}</span></div>` });
+    const m = L.marker([it.lat, it.lng], { icon }).bindPopup(`
+      <b>${esc(title(it))}</b><br>${esc(it.address)}<br>
+      최저 <b>${eok(it.minPrice)}</b> (${it.rate}%) · 감정 ${eok(it.appraisal)}<br>
+      ${fmtDate(it.saleDate)} ${esc(it.saleTime)} · 유찰 ${it.failCount}회<br>
+      ${esc(it.court)} ${esc(it.caseNo)}`);
+    m.on("click", () => select(it.id, false));
+    markers.set(it.id, m); cluster.addLayer(m); pts.push([it.lat, it.lng]);
+  }
+  if (pts.length && !selectedId) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+}
+
+function select(id, fromList) {
+  selectedId = id;
+  document.querySelectorAll(".item.sel").forEach(e => e.classList.remove("sel"));
+  const el = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  if (el) { el.classList.add("sel"); if (!fromList) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  const m = markers.get(id);
+  if (m && fromList) {
+    map.setView(m.getLatLng(), Math.max(map.getZoom(), 17), { animate: false });
+    setTimeout(() => m.openPopup(), 50);
+  }
+}
+
+// ---------- 이벤트
+$("#list").addEventListener("click", e => {
+  const c = e.target.closest("[data-copy]");
+  if (c) { e.preventDefault(); navigator.clipboard.writeText(c.dataset.copy); c.textContent = "복사됨 ✓"; return; }
+  if (e.target.closest("a")) return;
+  const it = e.target.closest(".item"); if (it) select(it.dataset.id, true);
+});
+document.querySelectorAll("#regionSeg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#regionSeg button").forEach(x => x.classList.toggle("on", x === b));
+  region = b.dataset.v; $("#sigu").value = ""; fillSigu(); selectedId = null; apply();
+});
+document.querySelectorAll("#filters input, #filters select, #sort").forEach(el =>
+  el.addEventListener(el.tagName === "INPUT" && el.type === "text" ? "input" : "change", () => { selectedId = null; apply(); }));
+$("#reset").onclick = () => {
+  document.querySelectorAll("#filters input:not([type=checkbox])").forEach(i => i.value = "");
+  $("#aptOnly").checked = true;
+  document.querySelectorAll("#filters select").forEach(s => s.selectedIndex = 0);
+  document.querySelector('#regionSeg button[data-v=""]').click();
+};
+
+$("#refresh").onclick = async () => {
+  const r = await fetch("/api/refresh", { method: "POST" }).then(r => r.json());
+  if (!r.ok) { alert(r.msg); return; }
+  $("#refresh").disabled = true;
+  const poll = setInterval(async () => {
+    const s = await fetch("/api/status").then(r => r.json());
+    if (s.running) { $("#status").textContent = "새로 가져오는 중… " + s.progress; return; }
+    clearInterval(poll); $("#refresh").disabled = false;
+    if (s.last_error) alert("가져오기 실패: " + s.last_error);
+    load();
+  }, 2000);
+};
+
+load();
+</script>
+</body>
+</html>

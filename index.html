@@ -53,11 +53,15 @@
   .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
   .pin span{transform:rotate(45deg);color:#fff;font-size:10px;font-weight:700}
   .leaflet-popup-content{font-family:inherit;font-size:13px;line-height:1.5}
+  #filterToggle{display:none}
   @media (max-width:800px){
     header{padding:8px 12px;flex-wrap:wrap;gap:4px 10px}
-    header h1{font-size:15px}
+    header h1{font-size:15px;flex:1}
+    #filterToggle{display:inline-block;padding:4px 10px}
+    #refresh{padding:4px 10px}
     #status{flex-basis:100%;order:3;font-size:11.5px}
-    #filters{padding:8px 12px;gap:6px 10px;max-height:34vh;overflow:auto}
+    #filters{display:none;padding:8px 12px;gap:6px 10px}
+    body.showFilters #filters{display:flex}
     #filters label{font-size:12px}
     #q{width:140px}
     main{flex-direction:column;height:auto}
@@ -72,6 +76,7 @@
 <header>
   <h1>🏢 서울·경기남부 아파트 경매</h1>
   <div id="status">불러오는 중…</div>
+  <button id="filterToggle">필터 ▾</button>
   <button id="refresh" class="primary">지금 새로 가져오기</button>
 </header>
 
@@ -252,6 +257,7 @@ function select(id, fromList) {
   if (el) { el.classList.add("sel"); if (!fromList) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
   const m = markers.get(id);
   if (m && fromList) {
+    if (innerWidth <= 800) window.scrollTo({ top: 0, behavior: "smooth" });   // 휴대폰: 위쪽 지도로 이동
     map.setView(m.getLatLng(), Math.max(map.getZoom(), 17), { animate: false });
     setTimeout(() => m.openPopup(), 50);
   }
@@ -275,6 +281,12 @@ $("#reset").onclick = () => {
   $("#aptOnly").checked = true;
   document.querySelectorAll("#filters select").forEach(s => s.selectedIndex = 0);
   document.querySelector('#regionSeg button[data-v=""]').click();
+};
+
+$("#filterToggle").onclick = () => {
+  const on = document.body.classList.toggle("showFilters");
+  $("#filterToggle").textContent = on ? "필터 ▴" : "필터 ▾";
+  setTimeout(() => map.invalidateSize(), 50);
 };
 
 $("#refresh").onclick = async () => {
